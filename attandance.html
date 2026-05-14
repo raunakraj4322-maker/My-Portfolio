@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart Attendance — Faculty Panel + QR</title>
+
+  <!-- Libraries -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#eef2f5; --card:#fff; --accent:#2c3e50; --accent2:#2ecc71;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Segoe UI,system-ui,-apple-system,Roboto,"Helvetica Neue",Arial;background:var(--bg);color:#222}
+    header{background:linear-gradient(90deg,var(--accent),#1a242f);color:#fff;padding:26px 12px;text-align:center}
+    header h1{margin:0;font-size:34px;letter-spacing:0.8px}
+    header p{margin:6px 0 0;opacity:0.9}
+    .container{max-width:1150px;margin:22px auto;padding:0 14px}
+    nav.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:18px}
+    nav.tabs button{background:#fff;border:1px solid rgba(0,0,0,0.06);padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+    nav.tabs button.active{background:linear-gradient(90deg,var(--accent),#3b4b57);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,0.12)}
+    .grid{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:980px){.grid{grid-template-columns:380px 1fr}}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 20px rgba(17,24,39,0.06)}
+    h2{margin:0 0 12px;color:var(--accent);font-size:18px}
+    small.muted{color:#666}
+    /* features */
+    .features{display:flex;gap:10px;flex-wrap:wrap}
+    .feature{flex:1 1 200px;min-width:180px;background:linear-gradient(180deg,#fff,#fbfdff);padding:12px;border-radius:10px;border-left:4px solid var(--accent);display:flex;gap:10px;align-items:center}
+    .f-icon{width:44px;height:44px;border-radius:8px;background:rgba(44,62,80,0.08);display:flex;align-items:center;justify-content:center;font-weight:700}
+    /* scanner */
+    #reader{width:100%;height:auto;border-radius:8px;overflow:hidden}
+    #scan-result{margin-top:12px;padding:10px;border-radius:8px;background:#fff;border-left:6px solid var(--accent2)}
+    .invalid{border-left-color:#e74c3c;color:#e74c3c}
+    /* lists */
+    .list{max-height:320px;overflow:auto;padding:8px;border-radius:8px;border:1px dashed rgba(0,0,0,0.05)}
+    .list-item{padding:8px;border-bottom:1px solid rgba(0,0,0,0.03);display:flex;justify-content:space-between;align-items:center}
+    .small-btn{padding:6px 8px;border-radius:8px;border:0;background:linear-gradient(90deg,var(--accent),#3b4b57);color:#fff;cursor:pointer}
+    .muted{color:#666;font-size:13px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    input[type="text"], select, textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #e5e7eb}
+    .qr-preview{display:flex;gap:10px;flex-wrap:wrap}
+    .qr-card{padding:10px;border-radius:8px;background:#f8fbff;text-align:center}
+    .action-bar{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+    .btn{padding:8px 12px;border-radius:8px;border:0;cursor:pointer;background:var(--accent);color:#fff;font-weight:600}
+    .btn.ghost{background:#fff;border:1px solid rgba(0,0,0,0.06);color:#222}
+    .danger{background:#e74c3c}
+    footer{margin:26px 0;text-align:center;color:#666}
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SITYOG UNIVERSITY — Smart Attendance</h1>
+  <p>Faculty Panel • QR attendance • Exports (PDF / Excel) • LocalStorage</p>
+</header>
+
+<div class="container">
+  <nav class="tabs" id="mainTabs">
+    <button class="active" data-tab="dashboard">Dashboard</button>
+    <button data-tab="scanner">QR Scanner</button>
+    <button data-tab="faculty">Faculty Panel</button>
+    <button data-tab="reports">Reports</button>
+    <button data-tab="features">Key Features</button>
+  </nav>
+
+  <div class="grid">
+    <!-- LEFT Column -->
+    <div class="card" id="leftCol">
+      <h2>📅 Today's Present</h2>
+      <div id="todayList" class="list muted">No scans yet today.</div>
+
+      <h2 style="margin-top:14px">🏆 Weekly Ranking</h2>
+      <div id="weeklyRank" class="card" style="padding:10px;background:#fff"></div>
+
+      <h2 style="margin-top:14px">Sessions</h2>
+      <div id="sessionsList" class="list"></div>
+      <div style="margin-top:8px" class="controls">
+        <button class="btn ghost" id="createSessionBtn">Create Session</button>
+        <button class="btn ghost" id="clearAllBtn">Clear All Data</button>
+      </div>
+      <small class="muted">Data stored locally in your browser (LocalStorage). Export before clearing.</small>
+    </div>
+
+    <!-- RIGHT Column -->
+    <div>
+      <!-- Dashboard -->
+      <div class="card tab-panel" id="dashboard" style="display:block">
+        <h2>📊 Attendance Overview</h2>
+        <canvas id="attChart" height="90"></canvas>
+        <div style="margin-top:12px" class="controls">
+          <button class="btn ghost" id="refreshBtn">Refresh Data</button>
+        </div>
+      </div>
+
+      <!-- Scanner -->
+      <div class="card tab-panel" id="scanner" style="display:none">
+        <h2>📷 QR Scanner</h2>
+        <div id="reader"></div>
+        <div id="scan-result">Scan a QR code to mark attendance. Format: <code>Name | Roll | Branch</code></div>
+        <div style="margin-top:10px" class="controls">
+          <select id="activeSessionSelect"></select>
+          <button class="btn" id="pauseScanner">Pause</button>
+          <button class="btn ghost" id="resumeScanner">Resume</button>
+        </div>
+      </div>
+
+      <!-- Faculty Panel -->
+      <div class="card tab-panel" id="faculty" style="display:none">
+        <h2>👩‍🏫 Faculty Panel</h2>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>
+            <label>Session Name</label>
+            <input id="sessionName" placeholder="e.g. Physics - 2025-11-16 Morning" />
+            <label style="margin-top:8px">Session Description</label>
+            <input id="sessionDesc" placeholder="Optional" />
+            <div class="action-bar">
+              <button class="btn" id="createSessionNow">Create</button>
+            </div>
+          </div>
+
+          <div>
+            <label>Upload Student List (CSV) — columns: name,roll,branch</label>
+            <input type="file" id="csvUpload" accept=".csv" />
+            <small class="muted">Or paste CSV below (name,roll,branch each line)</small>
+            <textarea id="csvPaste" rows="6" placeholder="Rahul,201,CS&#10;Suman,202,ME"></textarea>
+            <div class="action-bar">
+              <button class="btn ghost" id="importCsvBtn">Import to Selected Session</button>
+            </div>
+          </div>
+        </div>
+
+        <hr />
+
+        <h3>Add Single Student</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          <input id="s_name" placeholder="Name" />
+          <input id="s_roll" placeholder="Roll" />
+          <input id="s_branch" placeholder="Branch" />
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn" id="addStudentBtn">Add to Session</button>
+          <button class="btn ghost" id="genQRForStudent">Generate QR (Single)</button>
+        </div>
+
+        <hr />
+
+        <h3>QR Generation Preview</h3>
+        <div id="qrPreview" class="qr-preview"></div>
+        <div class="action-bar" style="margin-top:8px">
+          <button class="btn" id="genBulkQR">Generate QR For Session (Bulk)</button>
+          <button class="btn ghost" id="downloadAllQRs">Download All QR Images</button>
+        </div>
+
+        <hr />
+
+        <h3>Attendance Logs</h3>
+        <div class="controls">
+          <select id="logsSessionSelect"></select>
+          <button class="btn ghost" id="viewLogsBtn">View Logs</button>
+          <button class="btn ghost" id="exportPDFBtn">Export Session PDF</button>
+          <button class="btn ghost" id="exportExcelBtn">Export Session Excel</button>
+        </div>
+
+        <div id="logsList" class="list" style="margin-top:10px">No logs shown.</div>
+      </div>
+
+      <!-- Reports -->
+      <div class="card tab-panel" id="reports" style="display:none">
+        <h2>📄 Reports</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select id="reportSessionSelect"></select>
+          <input id="reportRoll" placeholder="Enter roll for Individual report (optional)" />
+          <button class="btn" id="downloadReportPDF">Download PDF</button>
+          <button class="btn" id="downloadReportExcel">Download Excel</button>
+        </div>
+
+        <div style="margin-top:12px" id="reportPreview" class="card">No report selected.</div>
+      </div>
+
+      <!-- Features -->
+      <div class="card tab-panel" id="features" style="display:none">
+        <h2>📌 Key Features</h2>
+        <div class="features" style="margin-top:10px">
+          <div class="feature"><div class="f-icon">QR</div><div><strong>QR-based attendance</strong><br><small class="muted">Scan to mark present instantly.</small></div></div>
+          <div class="feature"><div class="f-icon">📊</div><div><strong>Real-time Dashboard</strong><br><small class="muted">Today list & weekly ranking.</small></div></div>
+          <div class="feature"><div class="f-icon">🗂️</div><div><strong>Session Management</strong><br><small class="muted">Create sessions & upload students.</small></div></div>
+          <div class="feature"><div class="f-icon">🔖</div><div><strong>QR Generator</strong><br><small class="muted">Bulk or single QR generation.</small></div></div>
+          <div class="feature"><div class="f-icon">📥</div><div><strong>PDF / Excel Export</strong><br><small class="muted">Class & individual reports.</small></div></div>
+          <div class="feature"><div class="f-icon">🔒</div><div><strong>LocalStorage</strong><br><small class="muted">Offline-first & private to browser.</small></div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>Made by <strong>Team Sharp</strong> • Sityog University</footer>
+</div>
+
+<script>
+/* ------------------------------
+   Utilities & LocalStorage Model
+   ------------------------------ */
+function uid(prefix='id'){return prefix+Math.random().toString(36).slice(2,9)}
+function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
+
+function loadData(){
+  return JSON.parse(localStorage.getItem('sityog_attendance_v1') || '{"sessions":[],"students":{},"logs":[]}');
+}
+function saveData(data){ localStorage.setItem('sityog_attendance_v1', JSON.stringify(data)); }
+
+/* Data model:
+  data.sessions = [{id,name,desc,created}]
+  data.students = { sessionId: [{id,name,roll,branch}] }
+  data.logs = [{id,sessionId,studentId,name,roll,branch,date,time,raw}]
+*/
+
+/* ------------------------------
+   Initialize (first run demo session)
+   ------------------------------ */
+let data = loadData();
+if(!data.sessions || data.sessions.length===0){
+  const sid = uid('sess_');
+  data.sessions = [{id:sid,name:'Demo Session',desc:'Demo',created:new Date().toISOString()}];
+  data.students = data.students || {};
+  data.students[sid] = [
+    {id:uid('stu_'),name:'Msanish',roll:'101',branch:'CS'},
+    {id:uid('stu_'),name:'Raunak',roll:'102',branch:'ME'},
+    {id:uid('stu_'),name:'Anurag',roll:'103',branch:'CS'}
+  ];
+  data.logs = [];
+  saveData(data);
+}
+data = loadData();
+
+/* ------------------------------
+   UI Helpers
+   ------------------------------ */
+const tabs = document.querySelectorAll('nav.tabs button');
+tabs.forEach(b=>b.addEventListener('click', e=>{
+  tabs.forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p=>p.style.display='none');
+  document.getElementById(b.dataset.tab).style.display='block';
+}));
+
+function refreshSessionSelectors(){
+  data = loadData();
+  const selIds = ['activeSessionSelect','logsSessionSelect','reportSessionSelect'];
+  selIds.forEach(id=>{
+    const sel = document.getElementById(id);
+    if(!sel) return;
+    sel.innerHTML = '';
+    data.sessions.forEach(s=>{
+      const opt = document.createElement('option');
+      opt.value = s.id; opt.textContent = s.name;
+      sel.appendChild(opt);
+    });
+  });
+
+  // sessions list left
+  const sessionsList = document.getElementById('sessionsList');
+  sessionsList.innerHTML = '';
+  data.sessions.forEach(s=>{
+    const div = document.createElement('div');
+    div.className='list-item';
+    div.innerHTML = `<div><strong>${escapeHtml(s.name)}</strong><br><small class="muted">${escapeHtml(s.desc||'')}</small></div>
+      <div style="display:flex;gap:6px">
+        <button class="btn ghost" onclick="openSession('${s.id}')">Open</button>
+        <button class="btn ghost" onclick="deleteSession('${s.id}')">Delete</button>
+      </div>`;
+    sessionsList.appendChild(div);
+  });
+}
+function openSession(id){
+  // switch to faculty tab and select session
+  document.querySelector('nav.tabs button[data-tab="faculty"]').click();
+  document.getElementById('logsSessionSelect').value = id;
+  document.getElementById('activeSessionSelect').value = id;
+  updateStudentPreview();
+  updateTodayList();
+}
+function deleteSession(id){
+  if(!confirm('Delete session and all its students & logs?')) return;
+  data = loadData();
+  data.sessions = data.sessions.filter(s=>s.id!==id);
+  delete data.students[id];
+  data.logs = data.logs.filter(l=>l.sessionId!==id);
+  saveData(data);
+  refreshSessionSelectors();
+  updateTodayList(); updateWeeklyRanking(); updateChart();
+}
+
+/* ------------------------------
+   Session creation & student import
+   ------------------------------ */
+document.getElementById('createSessionBtn').addEventListener('click', ()=> document.querySelector('nav.tabs button[data-tab="faculty"]').click());
+
+document.getElementById('createSessionNow').addEventListener('click', ()=>{
+  const name = document.getElementById('sessionName').value.trim();
+  const desc = document.getElementById('sessionDesc').value.trim();
+  if(!name){ alert('Enter session name'); return; }
+  data = loadData();
+  const id = uid('sess_');
+  data.sessions.push({id,name,desc,created:new Date().toISOString()});
+  data.students = data.students || {};
+  data.students[id] = [];
+  saveData(data);
+  document.getElementById('sessionName').value=''; document.getElementById('sessionDesc').value='';
+  refreshSessionSelectors();
+  alert('Session created');
+});
+
+/* CSV import */
+function parseCSV(text){
+  const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const rows = [];
+  lines.forEach(l=>{
+    const parts = l.split(',').map(p=>p.trim());
+    if(parts.length >= 2){
+      rows.push({name:parts[0], roll:parts[1], branch:parts[2]||''});
+    }
+  });
+  return rows;
+}
+
+document.getElementById('importCsvBtn').addEventListener('click', ()=>{
+  const sid = document.getElementById('logsSessionSelect').value;
+  if(!sid){ alert('Select a session first'); return; }
+  let rows = [];
+  // file input take precedence
+  const fileEl = document.getElementById('csvUpload');
+  if(fileEl.files && fileEl.files.length){
+    const f = fileEl.files[0];
+    const reader = new FileReader();
+    reader.onload = ()=> {
+      rows = parseCSV(reader.result);
+      pushStudentsToSession(sid, rows);
+      fileEl.value = '';
+      document.getElementById('csvPaste').value='';
+    };
+    reader.readAsText(f);
+    return;
+  }
+  // else paste
+  const pasted = document.getElementById('csvPaste').value;
+  if(!pasted.trim()){ alert('Provide CSV in file or paste area'); return; }
+  rows = parseCSV(pasted);
+  pushStudentsToSession(sid, rows);
+  document.getElementById('csvPaste').value='';
+});
+
+function pushStudentsToSession(sessionId, rows){
+  data = loadData();
+  data.students = data.students || {};
+  data.students[sessionId] = data.students[sessionId] || [];
+  rows.forEach(r=>{
+    const exists = data.students[sessionId].some(s=>s.roll === r.roll);
+    if(!exists){
+      data.students[sessionId].push({id:uid('stu_'),name:r.name,roll:r.roll,branch:r.branch});
+    }
+  });
+  saveData(data);
+  updateStudentPreview();
+  refreshSessionSelectors();
+  alert('Imported '+rows.length+' students (duplicates skipped)');
+}
+
+/* Add single student */
+document.getElementById('addStudentBtn').addEventListener('click', ()=>{
+  const name = document.getElementById('s_name').value.trim();
+  const roll = document.getElementById('s_roll').value.trim();
+  const branch = document.getElementById('s_branch').value.trim();
+  const sid = document.getElementById('logsSessionSelect').value;
+  if(!sid){ alert('Select session'); return; }
+  if(!name || !roll){ alert('Provide name and roll'); return; }
+  data = loadData(); data.students = data.students || {}; data.students[sid] = data.students[sid] || [];
+  if(data.students[sid].some(s=>s.roll===roll)){ alert('Roll already exists in session'); return; }
+  data.students[sid].push({id:uid('stu_'),name,roll,branch});
+  saveData(data);
+  document.getElementById('s_name').value=''; document.getElementById('s_roll').value=''; document.getElementById('s_branch').value='';
+  updateStudentPreview(); refreshSessionSelectors();
+});
+
+/* Student preview & QR generation */
+function updateStudentPreview(){
+  const sid = document.getElementById('logsSessionSelect').value || (data.sessions[0] && data.sessions[0].id);
+  const preview = document.getElementById('qrPreview'); preview.innerHTML='';
+  data = loadData(); data.students = data.students || {};
+  const arr = data.students[sid] || [];
+  if(arr.length===0) { preview.innerHTML = '<small class="muted">No students in selected session.</small>'; return; }
+  arr.forEach(st=>{
+    const div = document.createElement('div');
+    div.className='qr-card';
+    div.innerHTML = `<div style="font-weight:700">${escapeHtml(st.name)}</div><div class="muted">${escapeHtml(st.roll)}</div><div style="margin-top:6px" id="q_${st.id}"></div><div style="margin-top:6px"><button class="btn ghost" onclick="downloadQRSingle('${sid}','${st.id}')">Download</button></div>`;
+    preview.appendChild(div);
+    // generate QR inside id q_stid
+    const payload = `${st.name} | ${st.roll} | ${st.branch}`;
+    const qtarget = div.querySelector(`#q_${st.id}`);
+    qtarget.innerHTML = '';
+    new QRCode(qtarget, {text:payload,width:120,height:120,correctLevel:QRCode.CorrectLevel.H});
+  });
+}
+
+/* Generate QR for single formular */
+document.getElementById('genQRForStudent').addEventListener('click', ()=>{
+  const sid = document.getElementById('logsSessionSelect').value;
+  const name = document.getElementById('s_name').value.trim();
+  const roll = document.getElementById('s_roll').value.trim();
+  const branch = document.getElementById('s_branch').value.trim();
+  if(!sid){ alert('Select session'); return; }
+  if(!name || !roll){ alert('Provide name & roll'); return; }
+  // create temp QR card
+  const payload = `${name} | ${roll} | ${branch}`;
+  const d = document.createElement('div'); d.className='qr-card';
+  d.innerHTML = `<div style="font-weight:700">${escapeHtml(name)}</div><div class="muted">${escapeHtml(roll)}</div><div id="temp_qr"></div><div style="margin-top:6px"><button class="btn ghost" id="dltemp">Download</button></div>`;
+  document.getElementById('qrPreview').prepend(d);
+  new QRCode(d.querySelector('#temp_qr'), {text:payload,width:120,height:120,correctLevel:QRCode.CorrectLevel.H});
+  d.querySelector('#dltemp').addEventListener('click', ()=>{
+    // convert QR canvas/img to dataURL and download
+    const img = d.querySelector('#temp_qr img') || d.querySelector('#temp_qr canvas');
+    if(!img){ alert('QR not found'); return; }
+    const src = img.tagName === 'IMG' ? img.src : img.toDataURL('image/png');
+    const a = document.createElement('a'); a.href = src; a.download = `${roll}_qr.png`; a.click();
+  });
+});
+
+/* Bulk QR generation (for session) */
+document.getElementById('genBulkQR').addEventListener('click', ()=>{
+  updateStudentPreview(); alert('QRs generated below for preview. Use "Download All QR Images" to save them.');
+});
+
+/* Download all QR images */
+document.getElementById('downloadAllQRs').addEventListener('click', ()=>{
+  // iterate over qr-preview images/canvases
+  const preview = document.getElementById('qrPreview');
+  const imgs = preview.querySelectorAll('img,canvas');
+  if(imgs.length===0){ alert('No QR to download'); return; }
+  imgs.forEach((el, i)=>{
+    const data = el.tagName === 'IMG' ? el.src : el.toDataURL('image/png');
+    const a = document.createElement('a'); a.href = data; a.download = `qr_${i+1}.png`; a.click();
+  });
+});
+
+/* download single QR — saves original student qr (session+student) */
+window.downloadQRSingle = function(sessionId, studentId){
+  data = loadData();
+  const st = (data.students[sessionId]||[]).find(s=>s.id===studentId);
+  if(!st){ alert('Student not found'); return; }
+  const payload = `${st.name} | ${st.roll} | ${st.branch}`;
+  // generate in-memory canvas via QRCode lib:
+  const container = document.createElement('div');
+  new QRCode(container, {text:payload,width:300,height:300,correctLevel:QRCode.CorrectLevel.H});
+  setTimeout(()=>{
+    const img = container.querySelector('img') || container.querySelector('canvas');
+    const src = img.tagName === 'IMG' ? img.src : img.toDataURL('image/png');
+    const a = document.createElement('a'); a.href = src; a.download = `${st.roll}_qr.png`; a.click();
+  },150);
+};
+
+/* ------------------------------
+   Scanner (html5-qrcode)
+   ------------------------------ */
+let scanner;
+let currentScannerSession = null;
+
+function startScanner(){
+  const el = document.getElementById("reader");
+  scanner = new Html5Qrcode(/* element id */ "reader");
+  const config = { fps: 10, qrbox: 250 };
+  scanner.start({ facingMode: "environment" }, config, qrScanSuccess)
+    .catch(err => {
+      // fallback to camera selection or show message
+      el.innerHTML = '<div class="muted">Camera access denied or not available. Use a device with camera.</div>';
+    });
+}
+function stopScanner(){
+  if(scanner) scanner.stop().catch(()=>{});
+}
+
+document.getElementById('pauseScanner').addEventListener('click', ()=>{ stopScanner(); });
+document.getElementById('resumeScanner').addEventListener('click', ()=>{ startScanner(); });
+
+function qrScanSuccess(decodedText, decodedResult){
+  // payload format: Name | Roll | Branch
+  const parts = decodedText.split('|').map(p=>p.trim());
+  if(parts.length < 3){
+    showScanInvalid(decodedText); return;
+  }
+  const [name, roll, branch] = parts;
+  // save to active session
+  const sid = document.getElementById('activeSessionSelect').value;
+  if(!sid){ showScanInvalid('No active session selected'); return; }
+  markAttendance(sid, {name,roll,branch}, decodedText);
+}
+
+/* ---------- Attendance saving ---------- */
+function markAttendance(sessionId, studObj, raw){
+  data = loadData(); data.logs = data.logs || [];
+  const today = new Date().toLocaleDateString();
+  // try find studentId in session by roll
+  const stList = (data.students[sessionId] || []);
+  const st = stList.find(s=>s.roll === studObj.roll);
+  const stuId = st ? st.id : uid('stu_'); // if not found, create temp student
+  if(!st){
+    // add to session automatically (if not exists)
+    data.students[sessionId] = data.students[sessionId] || [];
+    data.students[sessionId].push({id:stuId,name:studObj.name,roll:studObj.roll,branch:studObj.branch});
+  }
+  // prevent duplicate same day for same session+roll
+  const exists = data.logs.some(l=>l.sessionId===sessionId && l.roll===studObj.roll && l.date===today);
+  if(exists){
+    showScanInvalid('Already marked today for this session: '+studObj.roll);
+    saveData(data);
+    updateTodayList(); updateWeeklyRanking(); updateChart();
+    updateStudentPreview();
+    return;
+  }
+  const log = {id:uid('log_'), sessionId, studentId:stuId, name:studObj.name, roll:studObj.roll, branch:studObj.branch, date:today, time:new Date().toLocaleTimeString(), raw};
+  data.logs.push(log);
+  saveData(data);
+  showScanSuccess(studObj.name, studObj.roll, studObj.branch);
+  updateTodayList(); updateWeeklyRanking(); updateChart(); updateStudentPreview();
+}
+
+/* Scan result UI */
+function showScanSuccess(name, roll, branch){
+  const el = document.getElementById('scan-result');
+  el.classList.remove('invalid');
+  el.innerHTML = `<strong>✅ Attendance marked</strong><br>${escapeHtml(name)} (${escapeHtml(roll)}) — ${escapeHtml(branch)}`;
+}
+function showScanInvalid(text){
+  const el = document.getElementById('scan-result');
+  el.classList.add('invalid');
+  el.innerHTML = `❌ ${escapeHtml(text)}`;
+}
+
+/* ------------------------------
+   Today list & Weekly Rank & Chart
+   ------------------------------ */
+function updateTodayList(){
+  data = loadData();
+  const today = new Date().toLocaleDateString();
+  const todays = data.logs.filter(l=>l.date===today);
+  const el = document.getElementById('todayList');
+  if(todays.length===0){ el.innerHTML = '<small class="muted">No scans today.</small>'; return; }
+  el.innerHTML = todays.map(l=>`<div style="padding:6px 0">${escapeHtml(l.name)} (${escapeHtml(l.roll)}) <span class="muted" style="float:right">${escapeHtml(l.time)} — ${escapeHtml(getSessionName(l.sessionId))}</span></div>`).join('');
+}
+
+function getSessionName(id){ data = loadData(); const s = data.sessions.find(x=>x.id===id); return s ? s.name : 'Unknown'; }
+
+function updateWeeklyRanking(){
+  data = loadData();
+  // count by roll across all logs (last 7 days ideally — but since no date range provided, we count overall)
+  const counts = {};
+  data.logs.forEach(l => {
+    const key = l.roll;
+    counts[key] = counts[key] || {name:l.name,roll:l.roll,count:0};
+    counts[key].count++;
+  });
+  const arr = Object.values(counts).sort((a,b)=>b.count-a.count);
+  const el = document.getElementById('weeklyRank');
+  if(arr.length===0){ el.innerHTML = '<small class="muted">No data</small>'; return; }
+  el.innerHTML = `<div style="padding:8px"><strong>Top:</strong> ${escapeHtml(arr[0].name)} (${arr[0].count})</div><div style="padding:8px"><strong>Least:</strong> ${escapeHtml(arr[arr.length-1].name)} (${arr[arr.length-1].count})</div><hr><div style="padding:8px">${arr.map((a,i)=>`${i+1}. ${escapeHtml(a.name)} (${a.count})`).join('<br>')}</div>`;
+}
+
+/* Chart: Attendance Overview (top students by attendance) */
+let chart;
+function updateChart(){
+  data = loadData();
+  const counts = {};
+  data.logs.forEach(l => { counts[l.roll] = (counts[l.roll]||0)+1; });
+  const items = Object.entries(counts).map(([roll,c])=>{
+    // find name
+    let name = (data.logs.find(x=>x.roll===roll)||{}).name || roll;
+    return {roll,name,count:c};
+  }).sort((a,b)=>b.count-a.count).slice(0,10);
+  const labels = items.map(i=>i.name);
+  const values = items.map(i=>i.count);
+  const ctx = document.getElementById('attChart').getContext('2d');
+  if(chart) chart.destroy();
+  chart = new Chart(ctx, {type:'bar',data:{labels, datasets:[{label:'Times Present',data:values}]}, options:{scales:{y:{beginAtZero:true}}}});
+}
+
+/* ------------------------------
+   Logs viewer & export
+   ------------------------------ */
+document.getElementById('viewLogsBtn').addEventListener('click', ()=>{ renderLogs(document.getElementById('logsSessionSelect').value); });
+function renderLogs(sessionId){
+  data = loadData();
+  const logs = data.logs.filter(l=>l.sessionId===sessionId).sort((a,b)=> a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  const el = document.getElementById('logsList');
+  if(logs.length===0){ el.innerHTML = '<small class="muted">No logs for selected session.</small>'; return; }
+  el.innerHTML = '';
+  logs.forEach(l=>{
+    const d = document.createElement('div'); d.className='list-item';
+    d.innerHTML = `<div><strong>${escapeHtml(l.name)}</strong> <small class="muted">(${escapeHtml(l.roll)})</small><br><small class="muted">${escapeHtml(l.date)} ${escapeHtml(l.time)}</small></div>
+      <div style="display:flex;gap:8px"><button class="btn ghost" onclick="downloadLogAsText('${l.id}')">Export</button><button class="btn danger" onclick="deleteLog('${l.id}')">Delete</button></div>`;
+    el.appendChild(d);
+  });
+}
+window.deleteLog = function(logId){
+  if(!confirm('Delete this log?')) return;
+  data = loadData(); data.logs = data.logs.filter(l=>l.id!==logId); saveData(data); renderLogs(document.getElementById('logsSessionSelect').value); updateTodayList(); updateWeeklyRanking(); updateChart();
+}
+window.downloadLogAsText = function(logId){
+  data = loadData(); const l = data.logs.find(x=>x.id===logId);
+  if(!l) return alert('Not found');
+  const blob = new Blob([`Name: ${l.name}\nRoll: ${l.roll}\nBranch: ${l.branch}\nSession: ${getSessionName(l.sessionId)}\nDate: ${l.date}\nTime: ${l.time}\nRaw: ${l.raw}`], {type:'text/plain'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${l.roll}_log.txt`; a.click();
+}
+
+/* ------------------------------
+   Reports: PDF & Excel (class & individual)
+   ------------------------------ */
+function buildReport(sessionId, roll){
+  data = loadData();
+  let rows = data.logs.filter(l=>l.sessionId===sessionId);
+  if(roll) rows = rows.filter(r=>r.roll === roll);
+  // if class-wise we want all students too
+  const students = data.students[sessionId] || [];
+  const report = {session:getSessionName(sessionId), students, rows};
+  return report;
+}
+
+document.getElementById('downloadReportPDF').addEventListener('click', ()=>{
+  const sid = document.getElementById('reportSessionSelect').value;
+  if(!sid) return alert('Select session');
+  const roll = document.getElementById('reportRoll').value.trim();
+  const report = buildReport(sid, roll || null);
+  generatePDFReport(report);
+});
+document.getElementById('downloadReportExcel').addEventListener('click', ()=>{
+  const sid = document.getElementById('reportSessionSelect').value;
+  if(!sid) return alert('Select session');
+  const roll = document.getElementById('reportRoll').value.trim();
+  const report = buildReport(sid, roll || null);
+  generateExcelReport(report);
+});
+
+/* PDF generation using jsPDF */
+async function generatePDFReport(report){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(14); doc.text(`Session: ${report.session}`, 10, 12);
+  doc.setFontSize(11); doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 20);
+  doc.setFontSize(12);
+  let y = 30;
+  if(report.rows.length===0){
+    doc.text('No attendance records for selection.',10,y);
+  } else {
+    doc.setFontSize(11);
+    doc.text('Name | Roll | Branch | Date | Time', 10, y); y+=6;
+    report.rows.forEach((r, i)=>{
+      const line = `${r.name} | ${r.roll} | ${r.branch} | ${r.date} | ${r.time}`;
+      doc.text(line, 10, y); y+=6;
+      if(y>270){ doc.addPage(); y=20; }
+    });
+  }
+  doc.save(`${report.session.replace(/\s+/g,'_')}_report.pdf`);
+}
+
+/* Excel using SheetJS */
+function generateExcelReport(report){
+  const wb = XLSX.utils.book_new();
+  const rows = report.rows.map(r=>({Name:r.name,Roll:r.roll,Branch:r.branch,Date:r.date,Time:r.time,Session:report.session}));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+  XLSX.writeFile(wb, `${report.session.replace(/\s+/g,'_')}_report.xlsx`);
+}
+
+/* Buttons for session export */
+document.getElementById('exportPDFBtn').addEventListener('click', ()=>{
+  const sid = document.getElementById('logsSessionSelect').value;
+  if(!sid) return alert('Select session');
+  const report = buildReport(sid, null);
+  generatePDFReport(report);
+});
+document.getElementById('exportExcelBtn').addEventListener('click', ()=>{
+  const sid = document.getElementById('logsSessionSelect').value;
+  if(!sid) return alert('Select session');
+  const report = buildReport(sid, null);
+  generateExcelReport(report);
+});
+
+/* Also the buttons in logs area call renderLogs on change of session select */
+document.getElementById('logsSessionSelect').addEventListener('change', updateStudentPreview);
+document.getElementById('activeSessionSelect').addEventListener('change', ()=>{ /* nothing */ });
+document.getElementById('reportSessionSelect').addEventListener('change', ()=>{
+  const sid = document.getElementById('reportSessionSelect').value;
+  const rp = document.getElementById('reportPreview');
+  data = loadData();
+  rp.innerHTML = `<strong>Session:</strong> ${escapeHtml(getSessionName(sid))}<br><small class="muted">${(data.sessions.find(s=>s.id===sid)||{}).desc||''}</small>`;
+  renderLogs(sid);
+});
+
+/* ------------------------------
+   Clear All Data (danger)
+   ------------------------------ */
+document.getElementById('clearAllBtn').addEventListener('click', ()=>{
+  if(!confirm('Clear ALL data (sessions, students, logs)?')) return;
+  localStorage.removeItem('sityog_attendance_v1');
+  location.reload();
+});
+
+/* ------------------------------
+   Utilities: load UI & start scanner
+   ------------------------------ */
+refreshSessionSelectors();
+updateStudentPreview();
+updateTodayList();
+updateWeeklyRanking();
+updateChart();
+startScanner();
+
+/* Refresh button */
+document.getElementById('refreshBtn').addEventListener('click', ()=>{
+  refreshSessionSelectors(); updateStudentPreview(); updateTodayList(); updateWeeklyRanking(); updateChart();
+});
+
+/* render logs initially for first session */
+document.getElementById('logsSessionSelect').value = data.sessions[0].id;
+renderLogs(data.sessions[0].id);
+
+/* Export session PDF button in faculty panel */
+document.getElementById('exportPDFBtn').addEventListener('click', ()=>{ const sid=document.getElementById('logsSessionSelect').value; document.getElementById('reportSessionSelect').value = sid; const r = buildReport(sid); generatePDFReport(r); });
+document.getElementById('exportExcelBtn').addEventListener('click', ()=>{ const sid=document.getElementById('logsSessionSelect').value; const r = buildReport(sid); generateExcelReport(r); });
+
+/* download report buttons in Reports tab also rely on same functions (wired above) */
+
+/* When CSV file selected, auto-populate paste area preview (optional) */
+document.getElementById('csvUpload').addEventListener('change',(e)=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{ document.getElementById('csvPaste').value = reader.result; };
+  reader.readAsText(f);
+});
+
+/* initial fill of selects */
+refreshSessionSelectors();
+document.getElementById('activeSessionSelect').value = data.sessions[0].id;
+document.getElementById('logsSessionSelect').value = data.sessions[0].id;
+document.getElementById('reportSessionSelect').value = data.sessions[0].id;
+</script>
+
+</body>
+</html>

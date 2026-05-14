@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Full Menu</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: url('https://images.unsplash.com/photo-1606788075761-8e2c1a7a0d3b') center/cover no-repeat;
+      color: #fff;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7);
+      z-index: -1;
+    }
+    .menu-page {
+      padding: 80px;
+      text-align: center;
+    }
+    .menu-page h2 {
+      font-size: 40px;
+      margin-bottom: 30px;
+      color: #ffcc00;
+    }
+    .menu-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 30px;
+      justify-content: center;
+    }
+    .item {
+      background: rgba(255,255,255,0.1);
+      padding: 20px;
+      border-radius: 10px;
+      width: 250px;
+      transition: transform 0.3s;
+    }
+    .item:hover { transform: scale(1.05); }
+    .item img { width: 100%; border-radius: 10px; }
+    .item h3 { color: #ffcc00; }
+    .item p { color: #ddd; }
+  </style>
+</head>
+<body>
+  <div class="menu-page">
+    <h2>Our Full Menu 🍽️</h2>
+    <div class="menu-grid">
+      <div class="item">
+        <img src="dish1.jpg" alt="Dish">
+        <h3>Paneer Butter Masala</h3>
+        <p>Rich creamy curry with paneer.</p>
+      </div>
+      <div class="item">
+        <img src="dish2.jpg" alt="Dish">
+        <h3>Veg Biryani</h3>
+        <p>Aromatic basmati rice with vegetables.</p>
+      </div>
+      <div class="item">
+        <img src="dish3.jpg" alt="Dish">
+        <h3>Tomato Soup</h3>
+        <p>Classic tomato soup with herbs.</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

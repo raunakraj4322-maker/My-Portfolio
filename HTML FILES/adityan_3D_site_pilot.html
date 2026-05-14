@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>3D Restaurant Website</title>
+  <style>
+    * {margin:0; padding:0; box-sizing:border-box;}
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: radial-gradient(circle at center, #0f0f0f, #1a1a1a);
+      color: #fff;
+      overflow-x: hidden;
+      perspective: 1500px;
+    }
+
+    header {
+      position: fixed;
+      top: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 50px;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+      transform-style: preserve-3d;
+    }
+
+    .logo {
+      width: 140px;
+      height: 70px;
+      background: #fff;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      font-weight: bold;
+      font-size: 20px;
+      transform: rotateY(0deg);
+      transition: transform 1s ease;
+    }
+    .logo:hover { transform: rotateY(360deg); }
+
+    nav a {
+      margin: 0 20px;
+      text-decoration: none;
+      color: #fff;
+      font-weight: 500;
+      position: relative;
+      transition: color 0.3s;
+    }
+    nav a:hover { color: #ffcc00; }
+
+    .hero {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #111, #222);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hero-content {
+      text-align: center;
+      transform-style: preserve-3d;
+      animation: float 8s infinite ease-in-out;
+    }
+
+    .hero h1 {
+      font-size: 80px;
+      background: linear-gradient(90deg, #ffcc00, #ff0066);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      transform: rotateY(15deg);
+      text-shadow: 0 0 30px rgba(255, 204, 0, 0.6);
+    }
+
+    .hero p {
+      font-size: 24px;
+      margin-top: 20px;
+      color: #ddd;
+      transform: rotateX(10deg);
+    }
+
+    @keyframes float {
+      0% { transform: rotateY(0deg) translateY(0px); }
+      50% { transform: rotateY(25deg) translateY(-30px); }
+      100% { transform: rotateY(0deg) translateY(0px); }
+    }
+
+    .menu-section {
+      padding: 150px 60px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 50px;
+      transform-style: preserve-3d;
+    }
+
+    .menu-card {
+      background: rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 40px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      transform-style: preserve-3d;
+      transition: transform 0.8s ease, box-shadow 0.8s ease;
+      cursor: pointer;
+    }
+    .menu-card:hover {
+      transform: rotateY(25deg) rotateX(15deg) scale(1.1);
+      box-shadow: 0 30px 60px rgba(0,0,0,0.7);
+    }
+    .menu-card h3 {
+      color: #ffcc00;
+      margin-bottom: 20px;
+      font-size: 26px;
+    }
+    .menu-card p { color: #ccc; font-size: 18px; }
+
+    footer {
+      text-align: center;
+      padding: 50px;
+      background: rgba(0,0,0,0.8);
+      margin-top: 80px;
+      font-size: 18px;
+    }
+
+    /* Background 3D particles */
+    .particle {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: #ffcc00;
+      border-radius: 50%;
+      animation: move 20s linear infinite;
+    }
+    @keyframes move {
+      from { transform: translateY(0) translateX(0); opacity: 1; }
+      to { transform: translateY(-100vh) translateX(50vw); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="data:image/png;base64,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" alt="Restraunt Logo"></div> <!-- Replace with Restaurant Logo -->
+    <nav>
+      <a href="#">Home</a>
+      <a href="#">Menu</a>
+      <a href="#">About</a>
+      <a href="#">Contact</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1>Elite Dining</h1>
+      <p>Immersive 3D Culinary Experience</p>
+    </div>
+  </section>
+
+  <section class="menu-section">
+    <div class="menu-card">
+      <h3>Signature Dish</h3>
+      <p>A delightful blend of flavors.</p>
+    </div>
+    <div class="menu-card">
+      <h3>Chef’s Special</h3>
+      <p>Crafted with passion and creativity.</p>
+    </div>
+    <div class="menu-card">
+      <h3>Classic Favorites</h3>
+      <p>Timeless recipes with a modern twist.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>&copy; 2026 Elite Dining. All Rights Reserved.</p>
+  </footer>
+
+  <script>
+    // Parallax mouse movement
+    document.addEventListener("mousemove", (e) => {
+      const hero = document.querySelector(".hero-content");
+      let x = (window.innerWidth / 2 - e.pageX) / 40;
+      let y = (window.innerHeight / 2 - e.pageY) / 40;
+      hero.style.transform = `rotateY(${x}deg) rotateX(${y}deg)`;
+    });
+
+    // Generate background particles dynamically
+    const hero = document.querySelector(".hero");
+    for(let i=0; i<40; i++){
+      let particle = document.createElement("div");
+      particle.classList.add("particle");
+      particle.style.left = Math.random()*100 + "vw";
+      particle.style.top = Math.random()*100 + "vh";
+      particle.style.animationDuration = (10 + Math.random()*20) + "s";
+      hero.appendChild(particle);
+    }
+  </script>
+</body>
+</html>
+
